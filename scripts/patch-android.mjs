@@ -368,3 +368,33 @@ public class MainActivity extends BridgeActivity {
 }
 `);
 console.log('MainActivity + UpdateFileProvider patched ✔');
+
+// ---------------- اعلان تمام‌صفحهٔ وظیفه/انبار + به‌روزرسانی داخل اپ (v1.1.0) ----------------
+// فایل‌های native/android/*.java کنار MainActivity کپی می‌شوند و پلاگین NazholuxAlert ثبت می‌شود.
+for (const f of fs.readdirSync('native/android')) {
+  if (f.endsWith('.java')) fs.copyFileSync(path.join('native/android', f), path.join(javaDir, f));
+}
+const mainPath = path.join(javaDir, 'MainActivity.java');
+let main = fs.readFileSync(mainPath, 'utf8');
+if (!main.includes('NazholuxAlertPlugin')) {
+  main = main.replace(
+    'public void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);',
+    'public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(NazholuxAlertPlugin.class);\n        super.onCreate(savedInstanceState);');
+  if (!main.includes('registerPlugin(NazholuxAlertPlugin.class)')) { console.error('ثبت NazholuxAlertPlugin در MainActivity ناموفق بود'); process.exit(1); }
+  fs.writeFileSync(mainPath, main);
+}
+
+let mx = fs.readFileSync(manifestPath, 'utf8');
+if (!mx.includes('xmlns:tools=')) mx = mx.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ');
+for (const p of ['android.permission.USE_FULL_SCREEN_INTENT', 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.WAKE_LOCK']) {
+  if (!mx.includes(`android:name="${p}"`)) mx = mx.replace('</manifest>', `    <uses-permission android:name="${p}" />\n</manifest>`);
+}
+if (!mx.includes('.AlertMessagingService')) {
+  mx = mx.replace('</application>',
+    '        <service android:name="com.capacitorjs.plugins.pushnotifications.MessagingService" tools:node="remove" />\n' +
+    '        <service android:name=".AlertMessagingService" android:exported="false">\n' +
+    '            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>\n' +
+    '        </service>\n    </application>');
+}
+fs.writeFileSync(manifestPath, mx);
+console.log('Full-screen alerts + NazholuxAlert plugin patched ✔');
