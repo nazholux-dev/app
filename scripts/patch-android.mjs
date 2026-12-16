@@ -397,4 +397,15 @@ if (!mx.includes('.AlertMessagingService')) {
     '        </service>\n    </application>');
 }
 fs.writeFileSync(manifestPath, mx);
+
+// AlertMessagingService از کلاس‌های Firebase استفاده می‌کند؛ پلاگین پوش آن را فقط برای خودش (implementation) دارد،
+// پس ماژول app هم باید مستقیم به firebase-messaging وابسته باشد.
+const gradlePath = 'android/app/build.gradle';
+let gradle = fs.readFileSync(gradlePath, 'utf8');
+if (!gradle.includes('com.google.firebase:firebase-messaging')) {
+  const dep = '    implementation "com.google.firebase:firebase-messaging:${rootProject.ext.has(\'firebaseMessagingVersion\') ? rootProject.ext.firebaseMessagingVersion : \'23.3.1\'}"';
+  if (!/\ndependencies\s*\{/.test(gradle)) { console.error('بلوک dependencies در app/build.gradle پیدا نشد'); process.exit(1); }
+  gradle = gradle.replace(/\ndependencies\s*\{/, (m) => m + '\n' + dep);
+  fs.writeFileSync(gradlePath, gradle);
+}
 console.log('Full-screen alerts + NazholuxAlert plugin patched ✔');
